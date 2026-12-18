@@ -19,6 +19,21 @@
   --color-line-strong: rgba(16, 21, 31, 0.14);
 
   --breakpoint-xs: 420px;
+
+  /* ---- dashboard portals (additive; the landing page does not use these) ---- */
+  --color-shell: #f6f8fa;
+  --color-cyan-ink: #0b6f80;
+  --color-cyan-tint: #e2f3f6;
+  --color-red-tint: #fdecea;
+  --color-amber: #d98a0b;
+  --color-amber-tint: #fdf1dc;
+  --color-green: #138a5e;
+  --color-green-tint: #e2f5ec;
+  --shadow-card: 0 1px 2px rgba(16, 21, 31, 0.04), 0 14px 34px -14px rgba(16, 52, 72, 0.16);
+  --shadow-float: 0 2px 4px rgba(16, 21, 31, 0.04), 0 22px 44px -16px rgba(16, 52, 72, 0.22);
+  --shadow-shell: 0 50px 100px -40px rgba(8, 62, 84, 0.45), 0 2px 6px rgba(16, 21, 31, 0.05);
+  --radius-card: 24px;
+  --radius-shell: 36px;
 }
 
 @layer base {
@@ -175,4 +190,15 @@
 }
 .animate-ping-soft {
   animation: ping-soft 2.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+/* ---- dashboard portal backdrop: soft LifeLens cyan wash behind the app shell ---- */
+.portal-canvas {
+  background:
+    radial-gradient(900px 520px at 8% -6%, rgba(255, 255, 255, 0.9), transparent 62%),
+    radial-gradient(760px 520px at 100% 100%, rgba(232, 56, 44, 0.07), transparent 60%),
+    linear-gradient(135deg, #dcedf2 0%, #c6dfe9 100%);
+}
+.portal-platform {
+  background: radial-gradient(ellipse at 50% 55%, #ffffff 0%, rgba(255, 255, 255, 0.85) 38%, rgba(226, 243, 246, 0.55) 62%, transparent 72%);
 }

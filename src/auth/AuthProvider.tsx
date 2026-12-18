@@ -6,6 +6,9 @@ import { AuthContext, type Profile } from "./context";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  // The user id whose profile fetch has finished (successfully or not).
+  // Deriving "loading" from this avoids setting state synchronously in the effect.
+  const [profileSettledFor, setProfileSettledFor] = useState<string | null>(null);
   // Without real credentials there is nothing to resolve on load, so start
   // "not loading" instead of flipping it off a moment later from an effect.
   const [loading, setLoading] = useState(isSupabaseConfigured);
@@ -39,6 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // e.g. clearing the previous user's profile on logout.
       // oxlint-disable-next-line react/set-state-in-effect
       setProfile(null);
+      // oxlint-disable-next-line react/set-state-in-effect
+      setProfileSettledFor(null);
       return;
     }
 
@@ -50,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .single()
       .then(({ data, error }) => {
         if (cancelled) return;
+        setProfileSettledFor(userId);
         if (error) {
           // Expected transiently right after signup, before the
           // handle_new_user() trigger's row has replicated to this read.
@@ -70,6 +76,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }
 
+  async function updateProfile(
+    fields: Partial<Pick<Profile, "full_name" | "blood_group" | "allergies" | "medical_notes">>,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const userId = session?.user?.id;
+    if (!userId || !isSupabaseConfigured) {
+      return { ok: false, error: "Not signed in." };
+    }
+    const { data, error } = await supabase
+      .from("profiles")
+      .update(fields)
+      .eq("id", userId)
+      .select("*")
+      .single();
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    setProfile(data as Profile);
+    return { ok: true };
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -78,7 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: session?.user ?? null,
         profile,
         loading,
+        profileLoading: Boolean(session?.user?.id) && profileSettledFor !== session?.user?.id,
         signOut,
+        updateProfile,
       }}
     >
       {children}

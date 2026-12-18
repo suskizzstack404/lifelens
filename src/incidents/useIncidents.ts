@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import type { Incident } from "../lib/types";
 import { useAuth } from "../auth/useAuth";
 import { reverseGeocode, type GeocodedAddress } from "../lib/reverseGeocode";
+import { useIncidentChanges } from "../lib/useIncidentChanges";
 
 function geolocationErrorMessage(err: GeolocationPositionError): string {
   switch (err.code) {
@@ -20,40 +21,24 @@ function geolocationErrorMessage(err: GeolocationPositionError): string {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * Real, ordered stages of a single report. Every stage boundary lines up
- * with an actual point in the geolocation + reverse-geocode + Supabase
- * flow below — the handful of fixed `wait()` beats between them only pace
- * how those real results are *revealed* on screen (so a very fast GPS fix
- * doesn't look like a skipped step); they never block, delay, or fake the
- * underlying operations, and every stage after "scanning" only starts
- * once the real work it depends on has actually resolved:
+ * A single report's real, plain progress — matches the actual
+ * geolocation → reverse-geocode → Supabase-insert flow one for one, with
+ * no artificial pacing:
  *
- *   idle → activating → reacting → scanning (GPS request in flight)
- *        → location_detected (real coords received, reverse-geocode kicked off)
- *        → address_revealed  (real geocode settled — an address, or a
- *                              graceful "coordinates only" fallback)
- *        → reporting (Supabase insert in flight)
+ *   idle → locating (GPS request in flight)
+ *        → located  (real coords received; reverse-geocode kicked off)
+ *        → saving   (Supabase insert in flight)
  *        → success (row written) | error
  */
-export type ReportStage =
-  | "idle"
-  | "activating"
-  | "reacting"
-  | "scanning"
-  | "location_detected"
-  | "address_revealed"
-  | "reporting"
-  | "success"
-  | "error";
+export type ReportStage = "idle" | "locating" | "located" | "saving" | "success" | "error";
 
 export type AddressStatus = "idle" | "pending" | "found" | "unavailable";
 
-const RESET_DELAY_MS = 4200;
-const ACTIVATING_MS = 420;
-const REACTING_MS = 620;
-const MIN_SCAN_MS = 1000;
-const MIN_LOCATION_BURST_MS = 750;
-const ADDRESS_REVEAL_MS = 480;
+const RESET_DELAY_MS = 4000;
+// The only fixed pause in the whole flow: just long enough that "Location
+// acquired" is readable before the button moves on to "Reporting..." —
+// not choreography for anything else, purely text legibility.
+const LOCATED_READ_MS = 450;
 
 /**
  * Fetches the signed-in user's own incidents (RLS-scoped — the query
@@ -72,13 +57,15 @@ export function useIncidents() {
   const [addressStatus, setAddressStatus] = useState<AddressStatus>("idle");
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const refresh = useCallback(async () => {
+  // `silent` refreshes (realtime / tab focus) update the list without
+  // flashing the loading skeleton.
+  const refresh = useCallback(async (silent = false) => {
     if (!user || !configured) {
       setIncidents([]);
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     const { data, error } = await supabase
       .from("incidents")
       .select("*")
@@ -102,6 +89,16 @@ export function useIncidents() {
     refresh();
   }, [refresh]);
 
+  // Hospital accept/resolve updates (and any other change to this user's
+  // incidents) show up without a manual reload.
+  useIncidentChanges(
+    Boolean(user && configured),
+    () => {
+      void refresh(true);
+    },
+    user ? `reporter_id=eq.${user.id}` : undefined,
+  );
+
   useEffect(() => {
     return () => {
       if (resetTimer.current) clearTimeout(resetTimer.current);
@@ -117,7 +114,7 @@ export function useIncidents() {
     }, RESET_DELAY_MS);
   }
 
-  async function reportIncident(): Promise<{ ok: boolean; error?: string }> {
+  async function reportIncident(injuryRegions: string[] = []): Promise<{ ok: boolean; error?: string }> {
     if (!user) {
       setStage("error");
       setStageError("Not signed in.");
@@ -131,52 +128,26 @@ export function useIncidents() {
       return { ok: false, error: "Geolocation is not supported by this browser." };
     }
 
-    setStage("activating");
+    setStage("locating");
     setStageError(null);
     setDetectedAddress(null);
     setAddressStatus("idle");
 
-    // The real GPS request starts immediately — permission prompts and
-    // acquisition time are unpredictable, so it runs in the background
-    // for the full length of the "activating"/"reacting"/"scanning"
-    // beats below rather than waiting for them to finish first.
-    const positionPromise = new Promise<GeolocationPosition>((resolve, reject) => {
-      navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: true,
-        timeout: 10_000,
-      });
-    });
-    positionPromise.catch(() => {
-      // Real rejection is handled below via the awaited Promise.all; this
-      // just prevents an "unhandled rejection" console warning if the
-      // scan's minimum-duration timer wins the race.
-    });
-
     try {
-      await wait(ACTIVATING_MS);
-      setStage("reacting");
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10_000,
+        });
+      });
 
-      await wait(REACTING_MS);
-      setStage("scanning");
-
-      // The scan stays on screen for at least MIN_SCAN_MS even if GPS
-      // resolves instantly, and keeps running past it for as long as the
-      // real request takes — it never cuts off mid-sweep or fast-forwards
-      // to a result that isn't ready yet.
-      const [position] = await Promise.all([positionPromise, wait(MIN_SCAN_MS)]);
-
-      setStage("location_detected");
+      setStage("located");
       setAddressStatus("pending");
 
-      // Kick off the real reverse-geocode lookup now, in parallel with
-      // the location-capture beat, so it has the most time to resolve
-      // before we actually need to show it.
-      const addressPromise = reverseGeocode(
-        position.coords.latitude,
-        position.coords.longitude,
-      );
-
-      await wait(MIN_LOCATION_BURST_MS);
+      // Real reverse-geocode lookup, kicked off immediately so it has as
+      // much time as possible to resolve before the address is shown.
+      const addressPromise = reverseGeocode(position.coords.latitude, position.coords.longitude);
+      await wait(LOCATED_READ_MS);
       const address = await addressPromise;
 
       if (address) {
@@ -186,10 +157,7 @@ export function useIncidents() {
         setAddressStatus("unavailable");
       }
 
-      setStage("address_revealed");
-      await wait(ADDRESS_REVEAL_MS);
-
-      setStage("reporting");
+      setStage("saving");
 
       const { error } = await supabase.from("incidents").insert({
         reporter_id: user.id,
@@ -201,6 +169,8 @@ export function useIncidents() {
         // hardcoded example, and null on either side if geocoding failed.
         address_line: address?.primary ?? null,
         address_area: address?.secondary ?? null,
+        // Only what the reporter explicitly marked; empty if they skipped the body map.
+        injury_regions: injuryRegions,
       });
 
       if (error) {

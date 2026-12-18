@@ -1,0 +1,42 @@
+-- ============================================================
+-- MANUAL ADMIN SCRIPT — NOT a migration, never runs automatically.
+--
+-- WHERE TO RUN: Supabase Dashboard -> SQL Editor (it runs as an administrative
+-- role). The app deliberately offers NO way to do this from the browser, so a
+-- normal user can never make themselves hospital staff.
+--
+-- BEFORE YOU START: all migrations in supabase/migrations must be applied.
+-- NO DEMO ACCOUNT EXISTS until you create it by following the steps below.
+-- Never commit real passwords to Git.
+--
+-- STEP 1 — create the staff user's account (no SQL):
+--   Open the app at /signup and register with a SECOND email address
+--   (not your own user account). Confirm the email if your project requires it.
+--
+-- STEP 2 — create the hospital. Replace the <placeholders> with REAL values
+-- (latitude/longitude are needed later so the hospital can be shown as
+-- "Participating" in nearby-hospital search; leave null if unknown):
+--
+--    insert into public.hospitals (name, address, city, phone, latitude, longitude)
+--    values ('<hospital name>', '<street address>', '<city>', '<phone>', <latitude or null>, <longitude or null>)
+--    returning id;
+--
+-- STEP 3 — promote the second account and link it to that hospital
+-- (use the id returned by step 2):
+--
+--    update public.profiles
+--       set role = 'HOSPITAL_STAFF',
+--           hospital_id = '<hospital id from step 2>'
+--     where email = '<staff email from step 1>';
+--
+--    -- verify (must return exactly one row):
+--    select id, email, role, hospital_id from public.profiles where email = '<staff email from step 1>';
+--
+-- STEP 4 — sign in: the staff member signs in at /login (or the
+-- "Hospital staff sign-in" link) and is taken to /hospital automatically.
+--
+-- TO REVOKE ACCESS:
+--
+--    update public.profiles set role = 'USER', hospital_id = null
+--     where email = '<staff email>';
+-- ============================================================

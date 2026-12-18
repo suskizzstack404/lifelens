@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import AuthField from "../components/AuthField";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -10,6 +10,9 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as LocationState;
+  const [params] = useSearchParams();
+  // Cosmetic only: the account's role (set by an administrator) decides which portal opens.
+  const hospitalMode = params.get("portal") === "hospital";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,14 +45,30 @@ export default function Login() {
 
   return (
     <AuthLayout
-      subtitle="Emergency Response Access"
-      title="Sign In"
+      subtitle={hospitalMode ? "Hospital Staff Access" : "Emergency Response Access"}
+      title={hospitalMode ? "Hospital Staff Sign In" : "Sign In"}
       footer={
-        <span className="font-mono text-[13px] text-ink-dim">
-          No account?{" "}
-          <Link to="/signup" className="text-cyan hover:text-ink transition-colors">
-            Create one
-          </Link>
+        <span className="flex flex-col gap-2 font-mono text-[13px] text-ink-dim">
+          {hospitalMode ? (
+            <span>
+              Hospital accounts are created by an administrator — there is no public registration.{" "}
+              <Link to="/login" className="text-cyan hover:text-ink transition-colors">
+                Back to regular sign in
+              </Link>
+            </span>
+          ) : (
+            <>
+              <span>
+                No account?{" "}
+                <Link to="/signup" className="text-cyan hover:text-ink transition-colors">
+                  Create one
+                </Link>
+              </span>
+              <Link to="/login?portal=hospital" className="text-ink-dim hover:text-ink transition-colors">
+                Hospital staff sign-in
+              </Link>
+            </>
+          )}
         </span>
       }
     >
