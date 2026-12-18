@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { MapPin } from "lucide-react";
 import type { Incident } from "../../lib/types";
 import { STATUS_STYLE, formatLocation, formatWhen, shortId } from "../../lib/incidentFormat";
@@ -52,11 +53,12 @@ export default function RecentIncidents({
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: i * 0.04 }}
-                className={
-                  "flex items-center justify-between gap-4 px-6 py-4" +
-                  (i > 0 ? " border-t border-line" : "")
-                }
+                className={i > 0 ? "border-t border-line" : ""}
               >
+               <Link
+                to={`/dashboard/incidents/${incident.id}`}
+                className="flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-bg-panel/60"
+               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-[13.5px] font-medium text-ink">
@@ -76,6 +78,7 @@ export default function RecentIncidents({
                 <span className="shrink-0 text-[12px] text-ink-faint">
                   {formatWhen(incident.created_at)}
                 </span>
+               </Link>
               </motion.div>
             );
           })}

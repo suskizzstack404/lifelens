@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check, Loader2, MapPin } from "lucide-react";
 import type { Incident } from "../../lib/types";
 import { formatLocation, formatWhen, shortId, timeAgo } from "../../lib/incidentFormat";
+import { isRegionKey, regionLabel } from "../../anatomy/regions";
 import { StatusBadge, WaitingBadge } from "./Badges";
 
 function Fact({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
@@ -41,6 +42,18 @@ export default function IncidentCard({
       <p className="mt-0.5 text-[12px] text-ink-faint">
         Reported {formatWhen(incident.created_at)} · {timeAgo(incident.created_at)}
       </p>
+
+      {(incident.description || incident.injury_regions.length > 0) && (
+        <div className="mt-3 rounded-2xl bg-bg-panel/70 px-4 py-3">
+          <p className="text-[11px] font-medium text-ink-faint">Reported by bystander</p>
+          {incident.description && <p className="mt-0.5 line-clamp-2 text-[13px] text-ink">{incident.description}</p>}
+          {incident.injury_regions.length > 0 && (
+            <p className="mt-1 text-[12px] text-ink-dim">
+              Regions: {incident.injury_regions.map((r) => (isRegionKey(r) ? regionLabel(r) : r)).join(", ")}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-3">
         <Fact

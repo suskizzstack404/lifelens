@@ -60,6 +60,7 @@ src/
    | 5 | `20261215120000_security_hardening.sql` | role/status protection, single primary contact |
    | 6 | `20261215150000_hospital_portal.sql` | hospitals, hospital RLS, accept/resolve/release functions, realtime |
    | 7 | `20261217130000_incident_injury_regions.sql` | `incidents.injury_regions` (reporter-marked body regions) + updated protection trigger |
+   | 8 | `20261218120000_incident_drafts.sql` | one open draft per user, idempotent `submit_incident_draft()`, patient details (accepting hospital only), hospital targeting, participating-hospital directory, audit trail |
 
    All are idempotent. Promote a hospital user manually in the SQL editor:
    `update public.profiles set role = 'HOSPITAL_STAFF' where email = '...';`

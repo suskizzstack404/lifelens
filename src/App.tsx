@@ -11,6 +11,7 @@ import UserLayout from "./layouts/UserLayout";
 import HospitalLayout from "./layouts/HospitalLayout";
 import Overview from "./pages/user/Overview";
 import ReportIncident from "./pages/user/ReportIncident";
+import IncidentTracking from "./pages/user/IncidentTracking";
 import MyIncidents from "./pages/user/MyIncidents";
 import EmergencyProfilePage from "./pages/user/EmergencyProfilePage";
 import SettingsPage from "./pages/user/SettingsPage";
@@ -71,6 +72,7 @@ export default function App() {
             >
               <Route index element={<Overview />} />
               <Route path="incidents" element={<MyIncidents />} />
+              <Route path="incidents/:id" element={<IncidentTracking />} />
               <Route path="profile" element={<EmergencyProfilePage />} />
               {/* Retired sections: contacts live in Emergency Profile; assistance moves into the report flow. */}
               <Route path="contacts" element={<Navigate to="/dashboard/profile" replace />} />

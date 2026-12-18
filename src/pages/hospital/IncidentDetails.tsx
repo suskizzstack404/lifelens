@@ -203,6 +203,19 @@ export default function IncidentDetails() {
           )}
         </Card>
 
+        {(incident.description || incident.original_transcript) && (
+          <Card className="p-6">
+            <CardHeader icon={ClipboardList} tone="amber" title="Bystander's description" />
+            {incident.description && <p className="text-[14px] text-ink">{incident.description}</p>}
+            {incident.original_transcript && incident.original_transcript !== incident.description && (
+              <p className="mt-3 text-[12.5px] text-ink-dim">
+                <span className="font-medium">Original wording:</span> {incident.original_transcript}
+              </p>
+            )}
+            <p className="mt-3 text-[11.5px] text-ink-faint">Reported by the bystander — not verified by LifeLens.</p>
+          </Card>
+        )}
+
         {/* ---------- 3D viewer (centrepiece) + summary / location ---------- */}
         <div className="grid gap-5 xl:grid-cols-12">
           <div className="xl:col-span-7">
@@ -218,6 +231,9 @@ export default function IncidentDetails() {
                 <Row label="Reported" value={formatDateTime(incident.created_at)} />
                 {incident.accepted_at && <Row label="Accepted" value={formatDateTime(incident.accepted_at)} />}
                 {incident.resolved_at && <Row label="Resolved" value={formatDateTime(incident.resolved_at)} />}
+                {incident.incident_time && <Row label="Incident time" value={formatDateTime(incident.incident_time)} />}
+                {incident.consciousness && <Row label="Consciousness (reported)" value={<span className="capitalize">{incident.consciousness}</span>} />}
+                {incident.injured_count && <Row label="Injured people (reported)" value={incident.injured_count} />}
                 {incident.notes && <Row label="Reporter notes" value={incident.notes} />}
               </div>
             </Card>
@@ -261,6 +277,17 @@ export default function IncidentDetails() {
             )}
             {ours && patient.loading && <div className="h-20 animate-pulse rounded-2xl bg-bg-panel" />}
             {ours && !patient.loading && patient.error && <p className="text-[13px] text-red">{patient.error}</p>}
+            {ours && !patient.loading && !patient.error && patient.info.details && (
+              <div className="mb-4 rounded-2xl bg-bg-panel/70 px-4 py-2">
+                <p className="pt-2 text-[11px] font-medium text-ink-faint">Reported by the bystander about this patient</p>
+                <div className="divide-y divide-line">
+                  <Field label="Name" value={patient.info.details.patient_name} />
+                  <Field label="Approximate age" value={patient.info.details.patient_age !== null ? String(patient.info.details.patient_age) : null} />
+                  <Field label="Gender" value={patient.info.details.patient_gender} />
+                  <Field label="Other details" value={patient.info.details.patient_notes} />
+                </div>
+              </div>
+            )}
             {ours && !patient.loading && !patient.error && (
               <div className="divide-y divide-line">
                 <Field label="Name" value={patient.info.profile?.full_name} />
